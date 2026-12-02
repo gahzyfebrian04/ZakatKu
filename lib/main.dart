@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 void main() {
   runApp(const ZakatKuApp());
@@ -8,6 +9,83 @@ void main() {
 const Color green = Color(0xFF16845B);
 const Color lightGreen = Color(0xFFE8F5EE);
 const Color darkGreen = Color(0xFF174D38);
+
+// FORMAT ANGKA OTOMATIS
+class ThousandsSeparatorInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (digits.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    final formatted = formatThousands(digits);
+    final cursor = newValue.text
+        .substring(
+          0,
+          newValue.selection.end
+              .clamp(0, newValue.text.length)
+              .toInt(),
+        )
+        .replaceAll(RegExp(r'[^0-9]'), '')
+        .length;
+
+    int position = 0;
+    int counted = 0;
+
+    while (position < formatted.length && counted < cursor) {
+      if (formatted[position] != '.') {
+        counted++;
+      }
+      position++;
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: position),
+    );
+  }
+}
+
+String formatThousands(String value) {
+  final result = StringBuffer();
+
+  for (int i = 0; i < value.length; i++) {
+    if (i > 0 && (value.length - i) % 3 == 0) {
+      result.write('.');
+    }
+    result.write(value[i]);
+  }
+
+  return result.toString();
+}
+
+int parseAngka(String value) {
+  return int.parse(value.replaceAll('.', ''));
+}
+
+// MODEL RIWAYAT
+
+class ZakatHistory {
+  final String jenis;
+  final String hasil;
+  final DateTime tanggal;
+
+  ZakatHistory({
+    required this.jenis,
+    required this.hasil,
+    required this.tanggal,
+  });
+}
+
+// APLIKASI UTAMA
 
 class ZakatKuApp extends StatelessWidget {
   const ZakatKuApp({super.key});
@@ -30,20 +108,6 @@ class ZakatKuApp extends StatelessWidget {
       home: const MainPage(),
     );
   }
-}
-
-// MODEL RIWAYAT
-
-class ZakatHistory {
-  final String jenis;
-  final String hasil;
-  final DateTime tanggal;
-
-  ZakatHistory({
-    required this.jenis,
-    required this.hasil,
-    required this.tanggal,
-  });
 }
 
 // HALAMAN UTAMA
@@ -178,9 +242,7 @@ class HomePage extends StatelessWidget {
                 ],
               ),
             ),
-
             const SizedBox(height: 30),
-
             const Text(
               'Layanan Kami',
               style: TextStyle(
@@ -189,9 +251,7 @@ class HomePage extends StatelessWidget {
                 color: darkGreen,
               ),
             ),
-
             const SizedBox(height: 15),
-
             Row(
               children: [
                 Expanded(
@@ -216,9 +276,7 @@ class HomePage extends StatelessWidget {
                 ),
               ],
             ),
-
             const SizedBox(height: 25),
-
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -251,7 +309,10 @@ class HomePage extends StatelessWidget {
 
   Widget serviceCard(IconData icon, String title) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 5),
+      padding: const EdgeInsets.symmetric(
+        vertical: 20,
+        horizontal: 5,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
@@ -275,7 +336,7 @@ class HomePage extends StatelessWidget {
   }
 }
 
-// PILIH JENIS ZAKAT
+// PILIH JENIS PERHITUNGAN
 
 class ChooseZakatPage extends StatelessWidget {
   final Function(ZakatHistory) onSave;
@@ -326,7 +387,6 @@ class ChooseZakatPage extends StatelessWidget {
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 25),
-
           ...types.map((type) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 15),
@@ -348,7 +408,9 @@ class ChooseZakatPage extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2EBE5)),
+                    border: Border.all(
+                      color: const Color(0xFFE2EBE5),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -446,7 +508,9 @@ class _InputZakatPageState extends State<InputZakatPage> {
       return 'Kolom ini wajib diisi';
     }
 
-    final number = int.tryParse(value.trim());
+    final number = int.tryParse(
+      value.replaceAll('.', '').trim(),
+    );
 
     if (number == null || number <= 0) {
       return 'Masukkan angka lebih dari 0';
@@ -464,15 +528,15 @@ class _InputZakatPageState extends State<InputZakatPage> {
       return;
     }
 
-    final jumlah = int.parse(jumlahController.text);
+    final jumlah = parseAngka(jumlahController.text);
 
     double total;
 
     if (isFidyah) {
-      final biaya = int.parse(biayaController.text);
+      final biaya = parseAngka(biayaController.text);
       total = (jumlah * biaya).toDouble();
     } else {
-      final nisab = int.parse(nisabController.text);
+      final nisab = parseAngka(nisabController.text);
       total = jumlah >= nisab ? jumlah * 0.025 : 0;
     }
 
@@ -483,18 +547,7 @@ class _InputZakatPageState extends State<InputZakatPage> {
   }
 
   String rupiah(double value) {
-    final number = value.toStringAsFixed(0);
-    final chars = number.split('').reversed.toList();
-    final result = <String>[];
-
-    for (int i = 0; i < chars.length; i++) {
-      if (i > 0 && i % 3 == 0) {
-        result.add('.');
-      }
-      result.add(chars[i]);
-    }
-
-    return 'Rp ${result.reversed.join()}';
+    return 'Rp ${formatThousands(value.toStringAsFixed(0))}';
   }
 
   void simpanRiwayat() {
@@ -514,7 +567,9 @@ class _InputZakatPageState extends State<InputZakatPage> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Perhitungan berhasil disimpan ke riwayat!'),
+        content: Text(
+          'Perhitungan berhasil disimpan ke riwayat!',
+        ),
         backgroundColor: green,
       ),
     );
@@ -524,6 +579,7 @@ class _InputZakatPageState extends State<InputZakatPage> {
     required String label,
     required String hint,
     required TextEditingController controller,
+    bool formatRibuan = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,6 +592,9 @@ class _InputZakatPageState extends State<InputZakatPage> {
         TextFormField(
           controller: controller,
           keyboardType: TextInputType.number,
+          inputFormatters: formatRibuan
+              ? [ThousandsSeparatorInputFormatter()]
+              : [FilteringTextInputFormatter.digitsOnly],
           validator: validasi,
           onChanged: (_) {
             if (hasil != null) {
@@ -554,7 +613,9 @@ class _InputZakatPageState extends State<InputZakatPage> {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(color: Color(0xFFE2EBE5)),
+              borderSide: const BorderSide(
+                color: Color(0xFFE2EBE5),
+              ),
             ),
           ),
         ),
@@ -578,7 +639,11 @@ class _InputZakatPageState extends State<InputZakatPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.calculate, color: green, size: 45),
+              const Icon(
+                Icons.calculate,
+                color: green,
+                size: 45,
+              ),
               const SizedBox(height: 15),
               Text(
                 widget.jenis,
@@ -595,27 +660,30 @@ class _InputZakatPageState extends State<InputZakatPage> {
                 style: TextStyle(color: Colors.grey),
               ),
               const SizedBox(height: 25),
-
               inputField(
                 label: isFidyah
                     ? 'Jumlah hari'
                     : 'Jumlah harta / penghasilan (Rp)',
-                hint: isFidyah ? 'Contoh: 5' : 'Contoh: 10000000',
+                hint: isFidyah
+                    ? 'Contoh: 5'
+                    : 'Contoh: 10.000.000',
                 controller: jumlahController,
+                formatRibuan: !isFidyah,
               ),
-
               const SizedBox(height: 20),
-
               inputField(
                 label: isFidyah
                     ? 'Biaya fidyah per hari (Rp)'
                     : 'Nilai nisab (Rp)',
-                hint: 'Masukkan angka tanpa titik',
-                controller: isFidyah ? biayaController : nisabController,
+                hint: isFidyah
+                    ? 'Contoh: 25.000'
+                    : 'Contoh: 6.000.000',
+                controller: isFidyah
+                    ? biayaController
+                    : nisabController,
+                formatRibuan: true,
               ),
-
               const SizedBox(height: 25),
-
               SizedBox(
                 width: double.infinity,
                 height: 52,
@@ -637,7 +705,6 @@ class _InputZakatPageState extends State<InputZakatPage> {
                   ),
                 ),
               ),
-
               if (hasil != null) ...[
                 const SizedBox(height: 25),
                 Container(
@@ -679,7 +746,9 @@ class _InputZakatPageState extends State<InputZakatPage> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: sudahDisimpan ? null : simpanRiwayat,
+                          onPressed: sudahDisimpan
+                              ? null
+                              : simpanRiwayat,
                           icon: const Icon(Icons.save),
                           label: Text(
                             sudahDisimpan
@@ -696,9 +765,7 @@ class _InputZakatPageState extends State<InputZakatPage> {
                   ),
                 ),
               ],
-
               const SizedBox(height: 25),
-
               const Text(
                 'Catatan: Perhitungan ini merupakan estimasi '
                 'sederhana. Nilai nisab dan biaya fidyah perlu '
@@ -723,7 +790,10 @@ class _InputZakatPageState extends State<InputZakatPage> {
 class HistoryPage extends StatelessWidget {
   final List<ZakatHistory> history;
 
-  const HistoryPage({super.key, required this.history});
+  const HistoryPage({
+    super.key,
+    required this.history,
+  });
 
   String tanggal(DateTime date) {
     return '${date.day.toString().padLeft(2, '0')}/'
@@ -779,7 +849,9 @@ class HistoryPage extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE5EDE8)),
+                    border: Border.all(
+                      color: const Color(0xFFE5EDE8),
+                    ),
                   ),
                   child: Row(
                     children: [
